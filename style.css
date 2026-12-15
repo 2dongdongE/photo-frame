@@ -14,9 +14,11 @@ html, body {
   background: #000;
   color: var(--text);
   overflow: hidden;
+  overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
     "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
