@@ -39,6 +39,18 @@ def collect():
 
 def main():
     photos = collect()
+
+    # 사진 목록이 그대로면 파일을 건드리지 않는다 (불필요한 커밋·워크플로 반복 방지)
+    if os.path.isfile(OUT_PATH):
+        try:
+            with open(OUT_PATH, encoding="utf-8") as handle:
+                previous = json.load(handle)
+            if isinstance(previous, dict) and previous.get("photos") == photos:
+                print("photos.json: 변경 없음 (%d장)" % len(photos))
+                return 0
+        except Exception:
+            pass
+
     payload = {
         "generated": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "count": len(photos),
