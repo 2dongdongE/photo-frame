@@ -342,22 +342,79 @@
     } catch (e) { /* 조용히 무시 */ }
   }
 
+  /* ---------- Service Worker (설치 가능한 웹앱) ---------- */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+
   /* ---------- 전체 화면 ---------- */
-  function toggleFullscreen() {
+  var autoFsTried = false;
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function updateFullscreenButton() {
+    if (!btnFullscreen) return;
+    var on = isFullscreen();
+    btnFullscreen.textContent = on ? '전체 화면 나가기' : '전체 화면';
+    btnFullscreen.setAttribute('aria-label', on ? '전체 화면 나가기' : '전체 화면');
+  }
+
+  function requestFullscreenSafe(el) {
+    if (!el) return;
     try {
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
-        var exit = document.exitFullscreen || document.webkitExitFullscreen;
-        if (exit) exit.call(document);
-      } else {
-        var el = document.documentElement;
-        var req = el.requestFullscreen || el.webkitRequestFullscreen;
-        if (req) {
-          var p = req.call(el);
-          if (p && p.catch) p.catch(function () {});
+      if (el.requestFullscreen) {
+        var p = el.requestFullscreen({ navigationUI: 'hide' });
+        if (p && p.catch) {
+          p.catch(function () {
+            // 옵션을 거부하는 브라우저는 옵션 없이 다시 시도
+            try {
+              var q = el.requestFullscreen();
+              if (q && q.catch) q.catch(function () {});
+            } catch (e2) { /* 조용히 무시 */ }
+          });
         }
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
       }
     } catch (e) { /* 브라우저가 막으면 넘어감 */ }
   }
+
+  function toggleFullscreen() {
+    try {
+      if (isFullscreen()) {
+        var exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) {
+          var ep = exit.call(document);
+          if (ep && ep.catch) ep.catch(function () {});
+        }
+      } else {
+        requestFullscreenSafe(document.documentElement);
+      }
+    } catch (e) { /* 브라우저가 막으면 넘어감 */ }
+    updateFullscreenButton();
+  }
+
+  document.addEventListener('fullscreenchange', updateFullscreenButton);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+
+  function inAppDisplayMode() {
+    if (!window.matchMedia) return false;
+    return window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: standalone)').matches;
+  }
+
+  // 일반 브라우저 탭으로 열었을 때, 첫 탭 한 번으로 주소창을 숨긴다.
+  // 한 번만 시도하고(사용자가 나가면 다시 강제하지 않음) 앱 설치 모드에서는 하지 않는다.
+  function autoFullscreenOnFirstTap() {
+    if (autoFsTried) return;
+    autoFsTried = true;
+    if (inAppDisplayMode() || isFullscreen()) return;
+    requestFullscreenSafe(document.documentElement);
+  }
+
+  window.addEventListener('pointerup', autoFullscreenOnFirstTap, { passive: true });
 
   /* ---------- 조작: 탭·스와이프·길게 누르기 ---------- */
   var press = null;
@@ -491,6 +548,7 @@
   function boot() {
     document.body.setAttribute('data-fit', settings.fit);
     updatePauseUI();
+    updateFullscreenButton();
     document.body.classList.add('cursor-hidden');
     if (addLink) addLink.href = repoUrl('/upload/main/photos');
 
