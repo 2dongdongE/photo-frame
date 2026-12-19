@@ -495,7 +495,9 @@
     if (addLink) addLink.href = repoUrl('/upload/main/photos');
 
     loadPhotos().then(function (list) {
-      photos = list;
+      // 내가 올린 사진이 있으면 그것만, 없으면 기본 샘플만 보여 준다
+      var mine = list.filter(function (p) { return !/\/sample-[0-9]/.test(p); });
+      photos = mine.length ? mine : list;
       syncPanelState();
       if (!photos.length) { showEmpty(); return; }
       emptyEl.hidden = true;
