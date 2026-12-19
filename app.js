@@ -23,7 +23,7 @@
   var SWIPE_MIN_PX = 40;
   var TAP_TOLERANCE = 12;
   var HINT_MS = 6000;
-  var DEFAULTS = { interval: 8000, order: 'sequential', fit: 'fit' };
+  var DEFAULTS = { interval: 8000, fit: 'fit' };
 
   /* ---------- 요소 ---------- */
   var stage = document.getElementById('stage');
@@ -40,15 +40,14 @@
   var btnPlayPause = document.getElementById('playpause');
   var btnFullscreen = document.getElementById('fullscreen');
   var segInterval = document.getElementById('seg-interval');
-  var segOrder = document.getElementById('seg-order');
   var segFit = document.getElementById('seg-fit');
+  var addLink = document.getElementById('add-link');
 
   /* ---------- 상태 ---------- */
   var settings = readSettings();
   var photos = [];
   var current = -1;
   var history = [];
-  var queue = [];
   var timer = null;
   var activeLayer = 0;
   var renderToken = 0;
@@ -58,20 +57,21 @@
 
   /* ---------- 설정 저장/불러오기 ---------- */
   function readSettings() {
-    var out = { interval: DEFAULTS.interval, order: DEFAULTS.order, fit: DEFAULTS.fit };
+    var out = { interval: DEFAULTS.interval, fit: DEFAULTS.fit };
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return out;
       var saved = JSON.parse(raw);
       if (saved && INTERVALS.indexOf(Number(saved.interval)) >= 0) out.interval = Number(saved.interval);
-      if (saved && (saved.order === 'sequential' || saved.order === 'shuffle')) out.order = saved.order;
       if (saved && (saved.fit === 'fit' || saved.fit === 'fill')) out.fit = saved.fit;
     } catch (e) { /* 저장소를 못 쓰면 기본값으로 */ }
     return out;
   }
 
   function saveSettings() {
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) {}
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ interval: settings.interval, fit: settings.fit }));
+    } catch (e) {}
   }
 
   /* ---------- 저장소 주소 추정 ---------- */
@@ -183,33 +183,11 @@
     });
   }
 
-  /* ---------- 순서 ---------- */
-  function shuffleArray(arr) {
-    for (var i = arr.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
-    }
-    return arr;
-  }
-
-  function refillQueue(exclude) {
-    var idx = [];
-    for (var i = 0; i < photos.length; i++) idx.push(i);
-    shuffleArray(idx);
-    if (idx.length > 1 && idx[0] === exclude) { var t = idx[0]; idx[0] = idx[1]; idx[1] = t; }
-    queue = idx;
-  }
-
+  /* ---------- 다음 사진 (순서대로) ---------- */
   function nextIndex() {
     var n = photos.length;
     if (n === 0) return -1;
     if (n === 1) return 0;
-    if (settings.order === 'shuffle') {
-      if (!queue.length) refillQueue(current);
-      var picked = queue.shift();
-      if (picked === current && queue.length) picked = queue.shift();
-      return picked;
-    }
     return (current + 1) % n;
   }
 
@@ -297,13 +275,11 @@
 
   function syncPanelState() {
     setPressed(segInterval, String(settings.interval));
-    setPressed(segOrder, settings.order);
     setPressed(segFit, settings.fit);
     document.body.setAttribute('data-fit', settings.fit);
     var sec = Math.round(settings.interval / 1000);
-    var orderLabel = settings.order === 'shuffle' ? '섞어서' : '순서대로';
     metaEl.textContent = photos.length
-      ? '사진 ' + photos.length + '장 · ' + sec + '초마다 · ' + orderLabel
+      ? '사진 ' + photos.length + '장 · ' + sec + '초마다'
       : '아직 사진이 없습니다';
   }
 
@@ -483,19 +459,6 @@
     schedule();
   });
 
-  segOrder.addEventListener('click', function (e) {
-    var b = e.target.closest('button');
-    if (!b) return;
-    var v = b.getAttribute('data-value');
-    if (v !== 'sequential' && v !== 'shuffle') return;
-    settings.order = v;
-    saveSettings();
-    queue = [];
-    history = [];
-    syncPanelState();
-    schedule();
-  });
-
   segFit.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b) return;
@@ -529,6 +492,7 @@
     document.body.setAttribute('data-fit', settings.fit);
     updatePauseUI();
     document.body.classList.add('cursor-hidden');
+    if (addLink) addLink.href = repoUrl('/upload/main/photos');
 
     loadPhotos().then(function (list) {
       photos = list;
@@ -537,7 +501,6 @@
       emptyEl.hidden = true;
       current = -1;
       history = [];
-      queue = [];
       goTo(nextIndex());
       schedule();
       showHint();

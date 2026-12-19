@@ -216,6 +216,12 @@ body.cursor-hidden .stage { cursor: none; }
 }
 .wide-btn:hover { background: #26262d; }
 .wide-btn.primary { background: #fff; color: #111; border-color: #fff; font-weight: 600; }
+.add-link {
+  display: flex;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+}
 
 .meta {
   margin: 14px 0 0;
